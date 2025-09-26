@@ -1,0 +1,216 @@
+import os, webbrowser, math, time, threading, datetime, tkinter as tk
+import pyttsx3, speech_recognition as sr
+
+# ---------- VOICE (female + slower) ----------
+engine = pyttsx3.init()
+voices = engine.getProperty("voices")
+chosen = None
+for v in voices:
+    name = (v.name or "").lower()
+    vid  = (v.id or "").lower()
+    if "female" in name or "zira" in name or "female" in vid or "zira" in vid:
+        chosen = v.id
+        break
+if chosen:
+    engine.setProperty("voice", chosen)
+engine.setProperty("rate", 160)  
+
+def say(txt: str):
+    print(f"DEBUG: Speaking: '{txt}'")
+    engine.say(txt)
+    engine.runAndWait()
+
+# ---------- SPEECH ----------
+listener = sr.Recognizer()
+WAKE_WORDS = ("hey laasya", "hai lasya", "hey lasiya","hello laasya","hello lasya","listen Laasya","Lasya")  
+def hear(timeout=5, phrase=6) -> str:
+    """Return lowercased text or '' on fail (keeps app stable)."""
+    try:
+        with sr.Microphone() as src:
+            listener.adjust_for_ambient_noise(src, duration=0.5)
+            print("Listening...")
+            audio = listener.listen(src, timeout=timeout, phrase_time_limit=phrase)
+            text = listener.recognize_google(audio).lower().strip()
+            print("You said:", text)
+            return text
+    except Exception:
+        return ""
+
+# ---------- COMMANDS ----------
+def handle_command(cmd: str):
+    print(f"DEBUG: Handling command: '{cmd}'")
+    # OPEN
+    if "who are you" in cmd or "introduce yourself" in cmd or "tell me about yourself" in cmd:
+        print("DEBUG: 'who are you' command detected")
+        say("I am Laasya, your personal assistant, created to help you, Lakshmi.")
+    elif "open youtube" in cmd:
+        say("Here you go"); webbrowser.open("https://youtube.com")
+    elif "open chrome" in cmd:
+        say("Here you go"); os.startfile(r"C:\Program Files\Google\Chrome\Application")
+    elif "open edge" in cmd or "open microsoft" in cmd:
+        say("Here you go"); os.startfile(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+    elif "open visual studio code" in cmd or "open vs code" in cmd:
+        say("Here you go"); os.system("code")
+    elif "open whatsapp" in cmd:
+        say("Here you go"); os.system("start shell:AppsFolder\\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App")
+
+    # CLOSE
+    elif "close chrome" in cmd:
+        say("Closing Chrome"); os.system("taskkill /f /im chrome.exe")
+    elif "close edge" in cmd or "close microsoft edge" in cmd:
+        say("Closing Edge"); os.system("taskkill /f /im msedge.exe")
+    elif "close visual studio code" in cmd or "close vs code" in cmd:
+        say("Closing Visual Studio Code"); os.system("taskkill /f /im Code.exe")
+    elif "close whatsapp" in cmd:
+        say("Closing WhatsApp"); os.system("taskkill /f /im WhatsApp.exe")
+    elif "close youtube" in cmd:
+        say("Closing YouTube"); os.system("taskkill /f /im msedge.exe")
+
+    else:
+        say("Sorry Lakshmi, I don't know that yet.")
+
+# ---------- MODES ----------
+active = False  # asleep until wake word
+_stop_threads = False
+
+def greet_once():
+    hour = datetime.datetime.now().hour
+    if 5 <= hour < 12:
+        say("Good morning Lakshmi! I am Laasya, your assistant.")
+    elif 12 <= hour < 17:
+        say("Good afternoon Lakshmi! I am Laasya, your assistant.")
+    elif 17 <= hour < 22:
+        say("Good evening Lakshmi! I am Laasya, your assistant.")
+    else:
+        say("Hello Lakshmi, it's late, but I am here for you.")
+
+def passive_loop():
+    """Always-listening loop: wakes Laasya on wake word, then runs an active session."""
+    global active
+    greet_once()
+    while not _stop_threads:
+        text = hear(timeout=6, phrase=6)
+        if not text:
+            continue
+        print(f"DEBUG: Heard: '{text}'") 
+
+        # Wake word
+        if any(w in text for w in WAKE_WORDS):
+            print("DEBUG: Wake word detected!")
+            active = True
+            say("Yes Lakshmi")
+            # Active session: handle commands until exit words
+            session()
+
+def session():
+    """Active mode: handle commands; exit on bye/thanks."""
+    global active
+    print("DEBUG: Session started!") 
+    last_cmd_time = time.time()
+    while active:
+        cmd = hear(timeout=11, phrase=11)
+        now = time.time()
+        if not cmd:
+            # Small inactivity timeout so it doesn't hang forever
+            if now - last_cmd_time > 30:
+                say("I'll wait here. Call me with hey Laasya.")
+                active = False
+            continue
+        print(f"DEBUG: Session heard: '{cmd}'")
+
+        last_cmd_time = now
+        print(f"DEBUG: Processing command: {cmd}")
+        if any(x in cmd for x in ["thank you", "thanks", "bye", "stop", "catch you later","exit"]):
+            print("DEBUG: Exit phrase detected, ending session")
+            say("Goodbye Lakshmi, call me anytime by saying hey Laasya.")
+            active = False
+            break
+        else:
+            print("DEBUG: Calling handle_command") 
+            handle_command(cmd)
+
+# ---------- GUI: Crystal Royal-Blue Orb ----------
+class CrystalOrb:
+    def __init__(self, root, size=140):
+        self.root = root
+        self.size = size
+        root.overrideredirect(True)
+        root.wm_attributes("-topmost", True)
+        # Make background transparent (Windows)
+        root.config(bg="black")
+        try:
+            root.wm_attributes("-transparentcolor", "black")
+        except Exception:
+            pass  # not critical on non-Windows
+
+        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+        x = (sw // 2) - (size // 2)
+        y = sh - size - 70
+        root.geometry(f"{size}x{size}+{x}+{y}")
+
+        self.canvas = tk.Canvas(root, width=size, height=size, bg="black", highlightthickness=0)
+        self.canvas.pack()
+
+        # Base glow layers (simulate crystal depth)
+        self.layer1 = self.canvas.create_oval(6, 6, size-6, size-6, fill="#0C1C3F", outline="")
+        self.layer2 = self.canvas.create_oval(14, 14, size-14, size-14, fill="#102B6A", outline="")
+        self.layer3 = self.canvas.create_oval(22, 22, size-22, size-22, fill="#1746A2", outline="")
+        self.core   = self.canvas.create_oval(30, 30, size-30, size-30, fill="#3B82F6", outline="")
+
+        # Wave ring (like energy belt)
+        self.ring = self.canvas.create_oval(18, size//2-6, size-18, size//2+6, outline="", fill="#7FB4FF")
+
+        # Particles circling
+        self.particles = []
+        self.p_count = 40
+        for _ in range(self.p_count):
+            p = self.canvas.create_oval(0,0,4,4, fill="#A7C8FF", outline="")
+            self.particles.append(p)
+
+        self.t = 0
+        self.animate()
+
+    def animate(self):
+        """Move particles and pulse colors to look like a glowing crystal sphere."""
+        s = self.size
+        cx, cy = s/2, s/2
+        radius = (s/2) - 18
+
+        # Pulse core color
+        pulse = (math.sin(self.t/7.0)+1)/2  # 0..1
+        # Interpolate between two blues
+        def mix(c1, c2, a):
+            return "#%02x%02x%02x" % (
+                int(c1[0]*(1-a)+c2[0]*a),
+                int(c1[1]*(1-a)+c2[1]*a),
+                int(c1[2]*(1-a)+c2[2]*a)
+            )
+        c_lo = (30, 90, 200)    # darker blue
+        c_hi = (120, 170, 255)  # lighter glow
+        self.canvas.itemconfig(self.core, fill=mix(c_lo, c_hi, pulse))
+
+        # Wave ring slight vertical wobble
+        wob = int(4*math.sin(self.t/8.0))
+        self.canvas.coords(self.ring, 18, cy-6+wob, s-18, cy+6+wob)
+
+        # Orbiting particles
+        for i, p in enumerate(self.particles):
+            ang = (2*math.pi*i/self.p_count) + (self.t/25.0)
+            r2 = radius + 3*math.sin(self.t/10.0 + i)
+            x = cx + r2*math.cos(ang)
+            y = cy + 0.65*r2*math.sin(ang)  # slightly squashed ellipse = 3D feel
+            self.canvas.coords(p, x-1.5, y-1.5, x+1.5, y+1.5)
+
+        self.t += 1
+        self.root.after(33, self.animate)  # ~30 FPS
+
+def start_gui_and_audio():
+    root = tk.Tk()
+    orb = CrystalOrb(root, size=150)
+    # run passive listening in background
+    threading.Thread(target=passive_loop, daemon=True).start()
+    root.mainloop()
+
+# ---------- MAIN ----------
+if __name__ == "__main__":
+    start_gui_and_audio()
